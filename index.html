@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#06C755">
@@ -49,6 +50,38 @@
   .cp-pill.ok{background:#e6f7ee;color:var(--ok)}
   @media (max-width:600px){.cp-fields{grid-template-columns:1fr}}
 
+  /* สินค้า (แบบ Shopee): ตารางการ์ดสินค้า + ป๊อปอัปแก้ไข */
+  .pk-chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+  .pk-chips button{padding:6px 10px;font-size:12.5px}
+  .pk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media (min-width:900px){.pk-grid{grid-template-columns:repeat(4,1fr)}}
+  .pk-tile{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0;font-weight:400;transition:box-shadow .15s}
+  .pk-tile:hover{box-shadow:0 4px 14px rgba(16,40,80,.12)}
+  .pk-band{height:58px;position:relative;display:flex;align-items:flex-end;justify-content:space-between;padding:6px 8px;color:#fff}
+  .pk-kind{font-size:11px;font-weight:700;background:rgba(0,0,0,.25);border-radius:6px;padding:2px 6px}
+  .pk-badge{position:absolute;top:6px;left:6px;background:#facc15;color:#0f1b33;font-size:11px;font-weight:800;border-radius:6px;padding:2px 6px}
+  .pk-body{padding:9px 10px 10px;display:flex;flex-direction:column;gap:3px;flex:1}
+  .pk-name{font-weight:700;font-size:13.5px;line-height:1.3;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:35px}
+  .pk-speed{font-size:12px;color:var(--muted);min-height:16px}
+  .pk-price{color:#ee4d2d;font-weight:800;font-size:18px;margin-top:2px}
+  .pk-price small{font-size:11px;color:var(--muted);font-weight:600}
+  .pk-foot{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .pk-st{font-size:10.5px;background:#f1f5f9;color:var(--muted);border-radius:4px;padding:1px 5px}
+  .pk-st.on{background:#e6f7ee;color:var(--ok)}
+  .pk-add{align-items:center;justify-content:center;border:2px dashed #b9c7dc;background:#f8fbff;color:var(--blue);min-height:150px;gap:4px;font-size:13px;font-weight:700}
+  .pk-add span{font-size:34px;line-height:1}
+  .pk-add small{font-size:12px;font-weight:700}
+  .pk-back{position:fixed;inset:0;background:rgba(15,27,51,.45);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+  .pk-modal{background:var(--bg);width:100%;max-width:760px;border-radius:16px;padding:14px;margin:auto 0}
+  .pk-modal-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+  .pk-opts{display:grid;grid-template-columns:1fr;gap:10px}
+  .pk-opt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:14px;background:#fff;font-weight:400;font-size:14px}
+  .pk-opt b{font-size:15px}
+  .pk-opt small{color:var(--muted);font-size:12.5px}
+  .pk-opt:hover{border-color:var(--blue)}
+  .pk-imgrow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+  .pk-imgbox{width:120px;height:90px;border-radius:10px;background:#eef3fa;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden;flex:0 0 auto}
+  .pk-imgbox img{width:100%;height:100%;object-fit:contain}
   /* login */
   .login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
   .login-card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px}
@@ -670,7 +703,7 @@ function pkgSection(title) {
 
 function pkgCardHTML(p, i, pos = 0, total = 1) {
   const color = p.color || "#0b5ed7";
-  const isNew = p.id === lastAddedPkg;
+  const isNew = p.id === lastAddedPkg || p.id === pkgEditId;
   return `
     <details class="pkg-card" ${isNew ? "open" : ""} style="border:1px solid var(--line);border-left:6px solid ${esc(color)};border-radius:14px;margin-bottom:14px;background:#fff">
       <summary style="cursor:pointer;list-style:none;padding:12px 14px;display:flex;align-items:center;gap:10px">
@@ -683,6 +716,15 @@ function pkgCardHTML(p, i, pos = 0, total = 1) {
       </summary>
 
       <div style="padding:4px 16px 16px;border-top:1px solid var(--line)">
+        ${pkgSection("รูปสินค้า (แสดงบนการ์ดหน้าบ้าน)")}
+        <div class="pk-imgrow">
+          <div class="pk-imgbox">${p.image ? `<img src="${esc(p.image)}" alt="">` : "ยังไม่มีรูป"}</div>
+          <div class="cp-btns">
+            <button class="primary" onclick="document.getElementById('pkImg${i}').click()">📷 ${p.image ? "เปลี่ยนรูป" : "อัปโหลดรูป"}</button>
+            ${p.image ? `<button class="danger" onclick="clearPkgImage(${i})">ลบรูป</button>` : ""}
+            <input type="file" id="pkImg${i}" accept="image/*" class="hidden" onchange="uploadPkgImage(${i}, this.files[0])">
+          </div>
+        </div>
         ${pkgSection("ข้อความที่แสดงบนการ์ด")}
         <div class="grid2">
           <label>ชื่อเต็ม (ใช้ในรายการสั่งซื้อ)<input value="${esc(p.name)}" oninput="upd('PACKAGES',${i},'name',this.value)"></label>
@@ -793,14 +835,69 @@ function viewCategories() {
     </div>`;
 }
 
+let pkgFilter = "all";
+let pkgEditId = null;
+let pkgAddOpen = false;
+const pkgKind = p => p.simAge ? "โปรเบอร์เดิม" : (p.month2 ? "เดือนที่ 2" : "เดือนแรก");
+const pkgGroupOf = p => settings.PACKAGES.filter(x => pkgCarrierOf(x) === pkgCarrierOf(p) && !!x.month2 === !!p.month2 && !!x.simAge === !!p.simAge);
+
+function setPkgFilter(f) { pkgFilter = f; render(); }
+function openPkg(id) { pkgEditId = id; render(); }
+function closePkg() { pkgEditId = null; pkgAddOpen = false; render(); }
+function openAddPkg() { pkgAddOpen = true; render(); }
+
+function pkgTile(p) {
+  const color = p.color || "#0b5ed7";
+  return `<div class="pk-tile" onclick="openPkg('${esc(p.id)}')">
+    <div class="pk-band" style="background:${esc(color)}${p.image ? `;background-image:url('${esc(p.image)}');background-size:cover;background-position:center` : ""}">${p.badge ? `<span class="pk-badge">${esc(p.badge)}</span>` : ""}<span class="pk-kind">${pkgKind(p)}</span></div>
+    <div class="pk-body">
+      <div class="pk-name">${esc(p.name || "ยังไม่ได้ตั้งชื่อ")}</div>
+      <div class="pk-speed">${esc(p.speed || "\u00a0")}</div>
+      <div class="pk-price">${fmt(p.price || 0)}<small> /เดือน</small></div>
+      <div class="pk-foot">
+        <span class="pk-st ${p.shopVisible ? "on" : ""}">${p.shopVisible ? "แสดงบนร้าน" : "ซ่อนจากร้าน"}</span>
+        ${p.shopOnly ? `<span class="pk-st">ทางร้านเท่านั้น</span>` : ""}
+      </div>
+    </div>
+  </div>`;
+}
+
+function pkgEditorModal() {
+  const p = pkgEditId ? settings.PACKAGES.find(x => x.id === pkgEditId) : null;
+  if (!p) return "";
+  const i = settings.PACKAGES.indexOf(p);
+  const grp = pkgGroupOf(p);
+  return `<div class="pk-back" onclick="if(event.target===this)closePkg()">
+    <div class="pk-modal">
+      <div class="pk-modal-head"><b>แก้ไขสินค้า · ${pkgKind(p)}</b><button class="ghost" onclick="closePkg()">✕ ปิด</button></div>
+      ${pkgCardHTML(p, i, grp.indexOf(p), grp.length)}
+      <div class="actions" style="justify-content:flex-end"><button class="primary" onclick="saveAll()">💾 บันทึก</button></div>
+    </div>
+  </div>`;
+}
+
+function pkgAddModal() {
+  if (!pkgAddOpen) return "";
+  const opt = (label, hint, fn) => `<button class="pk-opt" onclick="${fn}"><b>${label}</b><small>${hint}</small></button>`;
+  return `<div class="pk-back" onclick="if(event.target===this)closePkg()">
+    <div class="pk-modal">
+      <div class="pk-modal-head"><b>ลงสินค้าใหม่ · ${pkgTab === "truemove H" ? "True" : pkgTab}</b><button class="ghost" onclick="closePkg()">✕ ปิด</button></div>
+      <p class="hint">เลือกประเภทสินค้าที่จะลง</p>
+      <div class="pk-opts">
+        ${opt("เพ็กเกจเน็ต (เดือนแรก)", "ลูกค้าสมัครเองในเมนูสมัครแพ็กเกจเน็ต", "addPkg(false,false)")}
+        ${opt("เพ็กเกจเน็ต (เดือนที่ 2)", "แสดงในเมนูต่อแพ็กเกจเดือนที่ 2", "addPkg(true,false)")}
+        ${opt("โปรเบอร์เดิม", "ลูกค้าใส่เบอร์เดิม อัปโหลดรูปอายุซิม แล้วเลือกแพ็กเกจ", "addPkg(false,true)")}
+      </div>
+    </div>
+  </div>`;
+}
+
 function viewPackages() {
-  const all = settings.PACKAGES.map((p, i) => ({ p, i })).filter(x => pkgCarrierOf(x.p) === pkgTab);
-  const first = all.filter(x => !x.p.month2 && !x.p.simAge);
-  const second = all.filter(x => x.p.month2 && !x.p.simAge);
-  const third = all.filter(x => x.p.simAge);
-  const list = (rows) => rows.length
-    ? rows.map((x, pos) => pkgCardHTML(x.p, x.i, pos, rows.length)).join("")
-    : `<p class="hint">ยังไม่มีแพ็กเกจในกลุ่มนี้</p>`;
+  const all = settings.PACKAGES.filter(p => pkgCarrierOf(p) === pkgTab);
+  const shown = all.filter(p => pkgFilter === "all" || (pkgFilter === "simAge" ? p.simAge : pkgFilter === "month2" ? (p.month2 && !p.simAge) : (!p.month2 && !p.simAge)));
+  const count = k => k === "all" ? all.length : all.filter(p => k === "simAge" ? p.simAge : k === "month2" ? (p.month2 && !p.simAge) : (!p.month2 && !p.simAge)).length;
+  const chip = (k, label) => `<button class="${pkgFilter === k ? "primary" : "ghost"}" onclick="setPkgFilter('${k}')">${label} (${count(k)})</button>`;
+  const tn = pkgTab === "truemove H" ? "True" : pkgTab;
   return `
     <div class="card">
       <h3>เลือกเครือข่ายที่จะแก้ไข</h3>
@@ -813,44 +910,39 @@ function viewPackages() {
     ${viewCategories()}
 
     <div class="card">
-      <div class="head"><h3>แพ็กเกจเดือนแรก (${pkgTab === "truemove H" ? "True" : pkgTab}) <small style="color:var(--muted);font-weight:500">(${first.length} แพ็กเกจ)</small></h3>
-        <button class="ghost" onclick="addPkg(false)">+ เพิ่มแพ็กเกจ</button></div>
-      <p class="hint">แพ็กเกจที่ลูกค้าเห็นในเมนูสมัครแพ็กเกจเน็ต ราคานี้ใช้ทั้งเมนูเติมเงินเองและเมนูกับทางร้าน (ทางร้านหักส่วนลดอัตโนมัติ) แต่ละแพ็กเกจแยกเป็นกล่องของตัวเอง กดที่หัวกล่องเพื่อเปิด/ปิดการแก้ไข</p>
-      ${list(first)}
-      <button class="ghost" style="width:100%;margin-top:4px" onclick="addPkg(false)">+ เพิ่มแพ็กเกจใหม่</button>
+      <div class="head"><h3>สินค้าทั้งหมด — ${tn} <small style="color:var(--muted);font-weight:500">(${all.length} รายการ)</small></h3>
+        <button class="primary" onclick="openAddPkg()">+ ลงสินค้าใหม่</button></div>
+      <div class="pk-chips">
+        ${chip("all", "ทั้งหมด")} ${chip("first", "เน็ตเดือนแรก")} ${chip("month2", "เน็ตเดือนที่ 2")} ${chip("simAge", "โปรเบอร์เดิม")}
+      </div>
+      <div class="pk-grid">
+        ${shown.map(pkgTile).join("")}
+        <button class="pk-tile pk-add" onclick="openAddPkg()"><span>+</span><small>ลงสินค้าใหม่</small></button>
+      </div>
+      ${shown.length ? "" : `<p class="hint" style="margin-top:10px">ยังไม่มีสินค้าในหมวดนี้ กด "ลงสินค้าใหม่" เพื่อเพิ่ม</p>`}
     </div>
 
     <div class="card">
-      <div class="head"><h3>แพ็กเกจเดือนที่ 2 (${pkgTab === "truemove H" ? "True" : pkgTab}) <small style="color:var(--muted);font-weight:500">(${second.length} แพ็กเกจ)</small></h3>
-        <button class="ghost" onclick="addPkg(true)">+ เพิ่มแพ็กเกจเดือนที่ 2</button></div>
+      <h3>ตั้งค่าเครือข่าย ${tn}</h3>
       <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:700">
         <input type="checkbox" style="width:auto" ${(settings.month2Carriers || {})[pkgTab] !== false ? "checked" : ""} onchange="setMonth2Carrier('${pkgTab}', this.checked)">
         เปิดให้ลูกค้าต่อแพ็กเกจเดือนที่ 2 ของเครือข่ายนี้
       </label>
-      <p class="hint">ถ้าปิด ลูกค้าจะเห็นเครือข่ายนี้ในหน้าต่อแพ็กเกจเดือนที่ 2 แต่กดเลือกไม่ได้</p>
-      <p class="hint">แพ็กเกจที่ลูกค้าเลือกหลังกดปุ่ม "ต่อแพ็กเกจเดือนที่ 2" (ลูกค้ากรอกเบอร์ อัปโหลดรูปยืนยัน แล้วเลือกแพ็กเกจ) ชำระเงินและแนบสลิปเหมือนเดิม สถานะจะขึ้นเหมือนการสมัครเดือนแรก</p>
-      ${list(second)}
-      <button class="ghost" style="width:100%;margin-top:4px" onclick="addPkg(true)">+ เพิ่มแพ็กเกจเดือนที่ 2 ใหม่</button>
-    </div>
-
-    <div class="card">
-      <div class="head"><h3>แพ็กเกจโปรเบอร์เดิม (${pkgTab === "truemove H" ? "True" : pkgTab}) <small style="color:var(--muted);font-weight:500">(${third.length} แพ็กเกจ)</small></h3>
-        <button class="ghost" onclick="addPkg(false, true)">+ เพิ่มแพ็กเกจ</button></div>
       <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:700">
         <input type="checkbox" style="width:auto" ${(settings.simAgeCarriers || {})[pkgTab] !== false ? "checked" : ""} onchange="setSimAgeCarrier('${pkgTab}', this.checked)">
         เปิดให้ลูกค้าเลือกเครือข่ายนี้ในเมนูโปรเบอร์เดิม
       </label>
-      <p class="hint">ถ้าปิด ลูกค้าจะเห็นเครือข่ายนี้ในหน้าเลือกเครือข่าย แต่กดเลือกไม่ได้</p>
-      <p class="hint">แพ็กเกจของเมนู "โปรเน็ตเบอร์เดิม" (ลูกค้าเลือกเครือข่าย ใส่เบอร์ อัปโหลดรูปแสดงอายุซิม แล้วเลือกแพ็กเกจ) แยกจากแพ็กเกจเดือนแรกและเดือนที่ 2 ชำระเงินและแนบสลิปเหมือนเดิม</p>
-      ${list(third)}
-      <button class="ghost" style="width:100%;margin-top:4px" onclick="addPkg(false, true)">+ เพิ่มแพ็กเกจโปรเบอร์เดิมใหม่</button>
+      <p class="hint">ถ้าปิดเครือข่ายใด ลูกค้าจะเห็นเครือข่ายนั้นแต่กดเลือกไม่ได้</p>
     </div>
 
     <div class="card">
-      <h3>ขั้นตอนสมัครเน็ต — ${pkgTab === "truemove H" ? "True" : pkgTab} (เมนูเติมเงินเอง)</h3>
+      <h3>ขั้นตอนสมัครเน็ต — ${tn} (เมนูเติมเงินเอง)</h3>
       <p class="hint">พิมพ์บรรทัดละ 1 ขั้นตอน ขั้นตอนนี้แสดงเฉพาะลูกค้าที่เลือกเครือข่ายนี้</p>
       <textarea rows="5" oninput="setSteps(this.value)">${esc(stepsOfCarrier(pkgTab).join("\n"))}</textarea>
-    </div>`;
+    </div>
+
+    ${pkgEditorModal()}
+    ${pkgAddModal()}`;
 }
 
 let lastAddedPkg = null;
@@ -873,6 +965,24 @@ function upd(key, i, field, val) {
   markDirty();
 }
 
+async function uploadPkgImage(i, file) {
+  if (!file) return;
+  try {
+    settings.PACKAGES[i].image = await uploadFile(file);
+    markDirty();
+    render();
+    toast("อัปโหลดรูปสินค้าแล้ว");
+  } catch (e) {
+    toast("อัปโหลดรูปไม่สำเร็จ", false);
+  }
+}
+
+function clearPkgImage(i) {
+  delete settings.PACKAGES[i].image;
+  markDirty();
+  render();
+}
+
 function addPkg(month2 = false, simAge = false) {
   const id = "P" + Date.now().toString(36);
   settings.PACKAGES.push({
@@ -881,6 +991,8 @@ function addPkg(month2 = false, simAge = false) {
     month2: !!month2 && !simAge, simAge: !!simAge, carrier: pkgTab
   });
   lastAddedPkg = id;
+  pkgEditId = id;
+  pkgAddOpen = false;
   markDirty();
   render();
 }
@@ -912,6 +1024,7 @@ function setFeatures(i, text) {
 function delPkg(i) {
   if (!confirm("ลบแพ็กเกจนี้?")) return;
   settings.PACKAGES.splice(i, 1);
+  pkgEditId = null;
   markDirty(); saveAll();
   render();
 }
@@ -2375,6 +2488,59 @@ function stockSummaryHtml() {
       ["Serial", "เบอร์", "เวลาลงทะเบียน"])}`;
 }
 
+// รายงานยอดลงทะเบียนดาวน์โหลดเป็น Excel
+let rpDefaultsSet = false;
+function regReportCard() {
+  if (!rpDefaultsSet) {
+    rpDefaultsSet = true;
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+    window.rpFromDate = today; window.rpToDate = today;
+  }
+  const opts = [`<option value="all">ทุกพาร์ทเนอร์</option>`].concat(
+    STOCK_PARTNERS.map(p => `<option value="${esc(p.code)}" ${p.code === stockPartner ? "selected" : ""}>${esc(p.name)} (${esc(p.code)})</option>`)).join("");
+  return `<div class="card">
+    <div class="head"><h3>📊 ดาวน์โหลดรายงานยอดลงทะเบียน (Excel)</h3></div>
+    <div class="cp-fields">
+      <label>พาร์ทเนอร์<select id="rpPartner">${opts}</select></label>
+      <label>ตั้งแต่วันที่<input type="date" id="rpFrom" value="${window.rpFromDate}"></label>
+      <label>ถึงวันที่<input type="date" id="rpTo" value="${window.rpToDate}"></label>
+    </div>
+    <div class="cp-btns" style="margin-top:12px">
+      <button class="primary" onclick="downloadRegReport()">⬇️ ดาวน์โหลด Excel</button>
+    </div>
+    <p class="hint">ไฟล์จะดาวน์โหลดลงเครื่องทันที มีคอลัมน์ วันที่ เวลา Serial เบอร์ แพ็กเกจ และพาร์ทเนอร์</p>
+  </div>`;
+}
+
+async function downloadRegReport() {
+  const partner = document.getElementById("rpPartner").value;
+  const from = document.getElementById("rpFrom").value;
+  const to = document.getElementById("rpTo").value;
+  if (!from || !to) return toast("กรุณาเลือกวันที่ให้ครบ", false);
+  if (from > to) return toast("วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด", false);
+  if (typeof XLSX === "undefined") return toast("โหลดตัวสร้าง Excel ไม่สำเร็จ ลองรีเฟรชหน้า", false);
+  try {
+    const d = await api("/admin/stock/report?partner=" + encodeURIComponent(partner) + "&from=" + from + "&to=" + to);
+    const fmtTime = ms => new Date(ms).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", hour12: false });
+    const data = [["ลำดับ", "วันที่", "เวลา", "Serial", "เบอร์", "แพ็กเกจ", "พาร์ทเนอร์", "รหัสพาร์ทเนอร์"]];
+    d.rows.forEach((r, i) => {
+      const t = new Date(r.at).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+      const [dpart, tpart] = t.split(" ");
+      data.push([i + 1, dpart, tpart || fmtTime(r.at), r.serial, r.phone || "ได้รับเบอร์หลังลงทะเบียน", r.package, r.partnerName, r.partnerCode]);
+    });
+    if (d.rows.length === 0) data.push(["", "", "", "ไม่มียอดลงทะเบียนในช่วงนี้"]);
+    const ws = XLSX.utils.aoa_to_sheet(data);
+    ws["!cols"] = [{ wch: 6 }, { wch: 12 }, { wch: 10 }, { wch: 20 }, { wch: 16 }, { wch: 22 }, { wch: 24 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "ยอดลงทะเบียน");
+    const pname = partner === "all" ? "ทุกพาร์ทเนอร์" : partner;
+    XLSX.writeFile(wb, `ยอดลงทะเบียน_${pname}_${from}_ถึง_${to}.xlsx`);
+    toast(`ดาวน์โหลดแล้ว ${d.rows.length} รายการ`);
+  } catch (e) {
+    toast(e.message || "ดาวน์โหลดไม่สำเร็จ", false);
+  }
+}
+
 function viewStock() {
   if (!stockLoaded) return `<div class="card">กำลังโหลดข้อมูลสต๊อก...</div>`;
   const partners = STOCK_PARTNERS.map(p => `<button class="${p.code === stockPartner ? "primary" : "ghost"}" onclick="stockPick('${p.code}')">${esc(p.name)} (${esc(p.code)})</button>`).join("");
@@ -2382,7 +2548,7 @@ function viewStock() {
   const total = stockSims.length;
   const reg = stockSims.filter(s => s.registered).length;
   const bodies = { import: stockImportHtml, registered: stockRegisteredHtml, waiting: stockWaitingHtml, summary: stockSummaryHtml };
-  return `<div class="card">
+  return `${regReportCard()}<div class="card">
     <div class="head"><h3>สต๊อกซิม ${esc(stockName())} (รหัส ${esc(stockPartner)})</h3><button class="ghost" onclick="loadStock()">โหลดข้อมูลใหม่</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${partners}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px">
