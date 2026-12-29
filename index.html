@@ -255,6 +255,7 @@ const TABS = [
   ["luckyrules", "ตารางวิเคราะห์เบอร์"],
   ["shop", "ส่วนลด & QR"],
   ["orders", "รายการสั่งซื้อ"],
+  ["stats", "สถิติ"],
   ["coupons", "คูปองส่วนลด"],
   ["stock", "สต๊อกซิม"],
   ["settings", "การตั้งค่า"],
@@ -402,6 +403,7 @@ function setTab(t) {
   tab = t;
   if (t === "orders") { loadOrders(); return; }
   if (t === "coupons") { loadCoupons(); return; }
+  if (t === "stats") { renderTabs(); loadStats(); return; }
   if (t === "stock") {
     if (!stockPartner) stockPartner = STOCK_PARTNERS.stockA.code;
     renderTabs();
@@ -491,7 +493,7 @@ function render() {
   const views = {
     packages: viewPackages, lucky: viewLucky, luckyrules: viewLuckyRules, shop: viewShop,
     orders: viewOrders, settings: viewSettings, danger: viewDanger, coupons: viewCoupons,
-    stock: viewStock, shopee: viewShopee
+    stock: viewStock, shopee: viewShopee, stats: viewStats
   };
   $("content").innerHTML = (views[tab] || viewPackages)();
 }
@@ -2558,6 +2560,63 @@ async function downloadRegReport() {
   } catch (e) {
     toast(e.message || "ดาวน์โหลดไม่สำเร็จ", false);
   }
+}
+
+// สถิติ: ยอดลงทะเบียนซิม และยอดสมัครเน็ต ดึงจากข้อมูลที่เก็บไว้ในระบบ
+let statsData = null, statsFrom = "", statsTo = "";
+const bkkYmd = (ms = Date.now()) => new Date(ms + 7 * 3600e3).toISOString().slice(0, 10);
+const ymdAdd = (ymd, n) => new Date(Date.parse(ymd + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+
+async function loadStats() {
+  if (!statsTo) statsTo = bkkYmd();
+  if (!statsFrom) statsFrom = ymdAdd(statsTo, -29);
+  statsData = null;
+  render();
+  try {
+    statsData = await api("/admin/stats?from=" + statsFrom + "&to=" + statsTo);
+  } catch (e) {
+    statsData = { error: e.message || "โหลดสถิติไม่สำเร็จ" };
+  }
+  render();
+}
+
+function statsApply() {
+  const f = document.getElementById("stFrom").value;
+  const t = document.getElementById("stTo").value;
+  if (!f || !t) return toast("กรุณาเลือกวันที่ให้ครบ", false);
+  if (f > t) return toast("วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด", false);
+  statsFrom = f; statsTo = t;
+  loadStats();
+}
+
+function viewStats() {
+  const dates = `<div class="cp-fields">
+      <label>ตั้งแต่วันที่<input type="date" id="stFrom" value="${statsFrom}"></label>
+      <label>ถึงวันที่<input type="date" id="stTo" value="${statsTo}"></label>
+    </div>
+    <div class="cp-btns" style="margin-top:10px"><button class="primary" onclick="statsApply()">ดูสถิติ</button></div>`;
+  const head = `<div class="card"><div class="head"><h3>📈 สถิติการลงทะเบียนและสมัครเน็ต</h3></div>${dates}</div>`;
+  const s = statsData;
+  if (!s) return head + `<div class="card"><p class="hint">กำลังโหลดสถิติ...</p></div>`;
+  if (s.error) return head + `<div class="card"><p class="hint">${esc(s.error)}</p></div>`;
+  const tile = (label, value) => `<div class="pk-tile" style="cursor:default;padding:12px;min-height:0"><small class="cp-muted">${label}</small><b style="font-size:22px;color:var(--text)">${value}</b></div>`;
+  const summary = `<div class="card"><div class="head"><h3>รวมช่วง ${s.from} ถึง ${s.to}</h3></div>
+    <div class="pk-grid" style="grid-template-columns:repeat(3,1fr)">
+      ${tile("ยอดลงทะเบียนซิม", s.totals.reg.toLocaleString("th-TH") + " ครั้ง")}
+      ${tile("ยอดสมัครเน็ต", s.totals.net.toLocaleString("th-TH") + " ออเดอร์")}
+      ${tile("ยอดเงินสมัครเน็ต", s.totals.netAmount.toLocaleString("th-TH") + " บาท")}
+    </div></div>`;
+  const partners = s.partners.length
+    ? `<div class="card"><div class="head"><h3>ยอดลงทะเบียนแยกตามพาร์ทเนอร์</h3></div><div class="tbl-wrap"><table class="cp-tbl">
+        <thead><tr><th>พาร์ทเนอร์</th><th>จำนวน</th></tr></thead>
+        <tbody>${s.partners.map(p => `<tr><td>${esc(p.name)}</td><td>${p.count.toLocaleString("th-TH")}</td></tr>`).join("")}</tbody>
+      </table></div></div>`
+    : "";
+  const daily = `<div class="card"><div class="head"><h3>รายวัน</h3></div><div class="tbl-wrap"><table class="cp-tbl">
+      <thead><tr><th>วันที่</th><th>ลงทะเบียนซิม</th><th>สมัครเน็ต</th><th>ยอดเงิน (บาท)</th></tr></thead>
+      <tbody>${s.days.slice().reverse().map(d => `<tr><td>${d.day}</td><td>${d.reg}</td><td>${d.net}</td><td>${d.netAmount.toLocaleString("th-TH")}</td></tr>`).join("")}</tbody>
+    </table></div></div>`;
+  return head + summary + partners + daily;
 }
 
 function viewStock() {
