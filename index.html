@@ -2589,12 +2589,40 @@ function statsApply() {
   loadStats();
 }
 
+// ดาวน์โหลดสถิติช่วงที่แสดงอยู่เป็นไฟล์ Excel (สรุป รายวัน แยกพาร์ทเนอร์)
+function downloadStatsExcel() {
+  const s = statsData;
+  if (!s || s.error) return toast("ยังไม่มีข้อมูลสถิติให้ดาวน์โหลด", false);
+  if (typeof XLSX === "undefined") return toast("โหลดตัวสร้าง Excel ไม่สำเร็จ ลองรีเฟรชหน้า", false);
+  const wb = XLSX.utils.book_new();
+  const summary = [
+    ["ช่วงวันที่", `${s.from} ถึง ${s.to}`],
+    ["ยอดลงทะเบียนซิม (ครั้ง)", s.totals.reg],
+    ["ยอดสมัครเน็ต (ออเดอร์)", s.totals.net],
+    ["ยอดเงินสมัครเน็ต (บาท)", s.totals.netAmount]
+  ];
+  const wsSum = XLSX.utils.aoa_to_sheet(summary);
+  wsSum["!cols"] = [{ wch: 28 }, { wch: 26 }];
+  XLSX.utils.book_append_sheet(wb, wsSum, "สรุป");
+  const daily = [["วันที่", "ลงทะเบียนซิม (ครั้ง)", "สมัครเน็ต (ออเดอร์)", "ยอดเงินสมัครเน็ต (บาท)"]]
+    .concat(s.days.map(d => [d.day, d.reg, d.net, d.netAmount]));
+  const wsDay = XLSX.utils.aoa_to_sheet(daily);
+  wsDay["!cols"] = [{ wch: 14 }, { wch: 22 }, { wch: 20 }, { wch: 24 }];
+  XLSX.utils.book_append_sheet(wb, wsDay, "รายวัน");
+  const partners = [["พาร์ทเนอร์", "ลงทะเบียนซิม (ครั้ง)"]].concat(s.partners.map(p => [p.name, p.count]));
+  const wsP = XLSX.utils.aoa_to_sheet(partners);
+  wsP["!cols"] = [{ wch: 26 }, { wch: 22 }];
+  XLSX.utils.book_append_sheet(wb, wsP, "แยกพาร์ทเนอร์");
+  XLSX.writeFile(wb, `สถิติลงทะเบียนและสมัครเน็ต_${s.from}_ถึง_${s.to}.xlsx`);
+  toast("ดาวน์โหลดสถิติแล้ว");
+}
+
 function viewStats() {
   const dates = `<div class="cp-fields">
       <label>ตั้งแต่วันที่<input type="date" id="stFrom" value="${statsFrom}"></label>
       <label>ถึงวันที่<input type="date" id="stTo" value="${statsTo}"></label>
     </div>
-    <div class="cp-btns" style="margin-top:10px"><button class="primary" onclick="statsApply()">ดูสถิติ</button></div>`;
+    <div class="cp-btns" style="margin-top:10px"><button class="primary" onclick="statsApply()">ดูสถิติ</button><button class="ghost" onclick="downloadStatsExcel()">⬇️ ดาวน์โหลด Excel</button></div>`;
   const head = `<div class="card"><div class="head"><h3>📈 สถิติการลงทะเบียนและสมัครเน็ต</h3></div>${dates}</div>`;
   const s = statsData;
   if (!s) return head + `<div class="card"><p class="hint">กำลังโหลดสถิติ...</p></div>`;
