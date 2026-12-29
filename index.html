@@ -2488,7 +2488,7 @@ function stockSummaryHtml() {
       ["Serial", "เบอร์", "เวลาลงทะเบียน"])}`;
 }
 
-// รายงานยอดลงทะเบียนดาวน์โหลดเป็น Excel
+// รายงาน Excel: ยอดลงทะเบียนซิม (ทุกการลงทะเบียน) และเบอร์ที่สมัครเน็ต (ออเดอร์ที่มียอด)
 let rpDefaultsSet = false;
 function regReportCard() {
   if (!rpDefaultsSet) {
@@ -2499,8 +2499,12 @@ function regReportCard() {
   const opts = [`<option value="all">ทุกพาร์ทเนอร์</option>`].concat(
     STOCK_PARTNERS.map(p => `<option value="${esc(p.code)}" ${p.code === stockPartner ? "selected" : ""}>${esc(p.name)} (${esc(p.code)})</option>`)).join("");
   return `<div class="card">
-    <div class="head"><h3>📊 ดาวน์โหลดรายงานยอดลงทะเบียน (Excel)</h3></div>
+    <div class="head"><h3>📊 ดาวน์โหลดรายงาน (Excel)</h3></div>
     <div class="cp-fields">
+      <label>ประเภทรายงาน<select id="rpType" onchange="rpTypeChanged()">
+        <option value="reg">ยอดลงทะเบียนซิม</option>
+        <option value="net">เบอร์ที่สมัครเน็ต</option>
+      </select></label>
       <label>พาร์ทเนอร์<select id="rpPartner">${opts}</select></label>
       <label>ตั้งแต่วันที่<input type="date" id="rpFrom" value="${window.rpFromDate}"></label>
       <label>ถึงวันที่<input type="date" id="rpTo" value="${window.rpToDate}"></label>
@@ -2508,33 +2512,48 @@ function regReportCard() {
     <div class="cp-btns" style="margin-top:12px">
       <button class="primary" onclick="downloadRegReport()">⬇️ ดาวน์โหลด Excel</button>
     </div>
-    <p class="hint">ไฟล์จะดาวน์โหลดลงเครื่องทันที มีคอลัมน์ วันที่ เวลา Serial เบอร์ แพ็กเกจ และพาร์ทเนอร์</p>
+    <p class="hint">ไฟล์จะดาวน์โหลดลงเครื่องทันที ข้อมูลดึงจากฐานข้อมูลโดยตรง ไม่ขึ้นกับการส่งข้อความ LINE<br>"เบอร์ที่สมัครเน็ต" แสดงทุกออเดอร์ที่มียอดและมีเบอร์ พร้อมสถานะ ไม่กรองตามพาร์ทเนอร์</p>
   </div>`;
 }
 
+function rpTypeChanged() {
+  const isNet = document.getElementById("rpType").value === "net";
+  document.getElementById("rpPartner").disabled = isNet;
+}
+
 async function downloadRegReport() {
+  const type = document.getElementById("rpType").value;
   const partner = document.getElementById("rpPartner").value;
   const from = document.getElementById("rpFrom").value;
   const to = document.getElementById("rpTo").value;
   if (!from || !to) return toast("กรุณาเลือกวันที่ให้ครบ", false);
   if (from > to) return toast("วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด", false);
   if (typeof XLSX === "undefined") return toast("โหลดตัวสร้าง Excel ไม่สำเร็จ ลองรีเฟรชหน้า", false);
+  const isNet = type === "net";
   try {
-    const d = await api("/admin/stock/report?partner=" + encodeURIComponent(partner) + "&from=" + from + "&to=" + to);
-    const fmtTime = ms => new Date(ms).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", hour12: false });
-    const data = [["ลำดับ", "วันที่", "เวลา", "Serial", "เบอร์", "แพ็กเกจ", "พาร์ทเนอร์", "รหัสพาร์ทเนอร์"]];
+    const q = isNet ? "type=net" : "partner=" + encodeURIComponent(partner);
+    const d = await api("/admin/stock/report?" + q + "&from=" + from + "&to=" + to);
+    const data = isNet
+      ? [["ลำดับ", "วันที่", "เวลา", "เลขออเดอร์", "เบอร์", "แพ็กเกจ", "ยอด (บาท)", "สถานะ", "Serial"]]
+      : [["ลำดับ", "วันที่", "เวลา", "Serial", "เบอร์", "แพ็กเกจ", "พาร์ทเนอร์", "รหัสพาร์ทเนอร์"]];
     d.rows.forEach((r, i) => {
       const t = new Date(r.at).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
       const [dpart, tpart] = t.split(" ");
-      data.push([i + 1, dpart, tpart || fmtTime(r.at), r.serial, r.phone || "ได้รับเบอร์หลังลงทะเบียน", r.package, r.partnerName, r.partnerCode]);
+      if (isNet) {
+        data.push([i + 1, dpart, tpart || "", r.orderNo, r.phone, r.package, r.amount, r.status, r.serial]);
+      } else {
+        data.push([i + 1, dpart, tpart || "", r.serial, r.phone || "ได้รับเบอร์หลังลงทะเบียน", r.package, r.partnerName, r.partnerCode]);
+      }
     });
-    if (d.rows.length === 0) data.push(["", "", "", "ไม่มียอดลงทะเบียนในช่วงนี้"]);
+    if (d.rows.length === 0) data.push(["", "", "", "ไม่มียอดในช่วงนี้"]);
     const ws = XLSX.utils.aoa_to_sheet(data);
-    ws["!cols"] = [{ wch: 6 }, { wch: 12 }, { wch: 10 }, { wch: 20 }, { wch: 16 }, { wch: 22 }, { wch: 24 }, { wch: 14 }];
+    ws["!cols"] = isNet
+      ? [{ wch: 6 }, { wch: 12 }, { wch: 10 }, { wch: 18 }, { wch: 14 }, { wch: 22 }, { wch: 12 }, { wch: 14 }, { wch: 20 }]
+      : [{ wch: 6 }, { wch: 12 }, { wch: 10 }, { wch: 20 }, { wch: 16 }, { wch: 22 }, { wch: 24 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "ยอดลงทะเบียน");
-    const pname = partner === "all" ? "ทุกพาร์ทเนอร์" : partner;
-    XLSX.writeFile(wb, `ยอดลงทะเบียน_${pname}_${from}_ถึง_${to}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, isNet ? "เบอร์สมัครเน็ต" : "ยอดลงทะเบียน");
+    const name = isNet ? "เบอร์สมัครเน็ต" : "ยอดลงทะเบียน_" + (partner === "all" ? "ทุกพาร์ทเนอร์" : partner);
+    XLSX.writeFile(wb, `${name}_${from}_ถึง_${to}.xlsx`);
     toast(`ดาวน์โหลดแล้ว ${d.rows.length} รายการ`);
   } catch (e) {
     toast(e.message || "ดาวน์โหลดไม่สำเร็จ", false);
