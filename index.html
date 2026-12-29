@@ -2589,32 +2589,50 @@ function statsApply() {
   loadStats();
 }
 
-// ดาวน์โหลดสถิติช่วงที่แสดงอยู่เป็นไฟล์ Excel (สรุป รายวัน แยกพาร์ทเนอร์)
-function downloadStatsExcel() {
+// ดาวน์โหลดสถิติช่วงที่แสดงอยู่เป็นไฟล์ Excel: สรุป รายวัน แยกพาร์ทเนอร์ และรายการพร้อมเลขซีเรียลซิม
+async function downloadStatsExcel() {
   const s = statsData;
   if (!s || s.error) return toast("ยังไม่มีข้อมูลสถิติให้ดาวน์โหลด", false);
   if (typeof XLSX === "undefined") return toast("โหลดตัวสร้าง Excel ไม่สำเร็จ ลองรีเฟรชหน้า", false);
-  const wb = XLSX.utils.book_new();
-  const summary = [
-    ["ช่วงวันที่", `${s.from} ถึง ${s.to}`],
-    ["ยอดลงทะเบียนซิม (ครั้ง)", s.totals.reg],
-    ["ยอดสมัครเน็ต (ออเดอร์)", s.totals.net],
-    ["ยอดเงินสมัครเน็ต (บาท)", s.totals.netAmount]
-  ];
-  const wsSum = XLSX.utils.aoa_to_sheet(summary);
-  wsSum["!cols"] = [{ wch: 28 }, { wch: 26 }];
-  XLSX.utils.book_append_sheet(wb, wsSum, "สรุป");
-  const daily = [["วันที่", "ลงทะเบียนซิม (ครั้ง)", "สมัครเน็ต (ออเดอร์)", "ยอดเงินสมัครเน็ต (บาท)"]]
-    .concat(s.days.map(d => [d.day, d.reg, d.net, d.netAmount]));
-  const wsDay = XLSX.utils.aoa_to_sheet(daily);
-  wsDay["!cols"] = [{ wch: 14 }, { wch: 22 }, { wch: 20 }, { wch: 24 }];
-  XLSX.utils.book_append_sheet(wb, wsDay, "รายวัน");
-  const partners = [["พาร์ทเนอร์", "ลงทะเบียนซิม (ครั้ง)"]].concat(s.partners.map(p => [p.name, p.count]));
-  const wsP = XLSX.utils.aoa_to_sheet(partners);
-  wsP["!cols"] = [{ wch: 26 }, { wch: 22 }];
-  XLSX.utils.book_append_sheet(wb, wsP, "แยกพาร์ทเนอร์");
-  XLSX.writeFile(wb, `สถิติลงทะเบียนและสมัครเน็ต_${s.from}_ถึง_${s.to}.xlsx`);
-  toast("ดาวน์โหลดสถิติแล้ว");
+  try {
+    const [regD, netD] = await Promise.all([
+      api("/admin/stock/report?partner=all&from=" + s.from + "&to=" + s.to),
+      api("/admin/stock/report?type=net&from=" + s.from + "&to=" + s.to)
+    ]);
+    const wb = XLSX.utils.book_new();
+    const fmtAt = ms => new Date(ms).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    const sheet = (rows, widths) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = widths.map(w => ({ wch: w })); return ws; };
+
+    const summary = [
+      ["ช่วงวันที่", `${s.from} ถึง ${s.to}`],
+      ["ยอดลงทะเบียนซิม (ครั้ง)", s.totals.reg],
+      ["ยอดสมัครเน็ต (ออเดอร์)", s.totals.net],
+      ["ยอดเงินสมัครเน็ต (บาท)", s.totals.netAmount]
+    ];
+    XLSX.utils.book_append_sheet(wb, sheet(summary, [28, 26]), "สรุป");
+
+    const daily = [["วันที่", "ลงทะเบียนซิม (ครั้ง)", "สมัครเน็ต (ออเดอร์)", "ยอดเงินสมัครเน็ต (บาท)"]]
+      .concat(s.days.map(d => [d.day, d.reg, d.net, d.netAmount]));
+    XLSX.utils.book_append_sheet(wb, sheet(daily, [14, 22, 20, 24]), "รายวัน");
+
+    const partners = [["พาร์ทเนอร์", "ลงทะเบียนซิม (ครั้ง)"]].concat(s.partners.map(p => [p.name, p.count]));
+    XLSX.utils.book_append_sheet(wb, sheet(partners, [26, 22]), "แยกพาร์ทเนอร์");
+
+    const regRows = [["ลำดับ", "วันที่", "เวลา", "Serial", "เบอร์", "แพ็กเกจ", "พาร์ทเนอร์", "รหัสพาร์ทเนอร์"]]
+      .concat(regD.rows.map((r, i) => { const t = fmtAt(r.at).split(" "); return [i + 1, t[0], t[1] || "", r.serial, r.phone || "ได้รับเบอร์หลังลงทะเบียน", r.package, r.partnerName, r.partnerCode]; }));
+    if (regD.rows.length === 0) regRows.push(["", "ไม่มียอดลงทะเบียนในช่วงนี้"]);
+    XLSX.utils.book_append_sheet(wb, sheet(regRows, [6, 12, 10, 20, 18, 22, 24, 14]), "รายการลงทะเบียนซิม");
+
+    const netRows = [["ลำดับ", "วันที่", "เวลา", "Serial", "เบอร์", "แพ็กเกจ", "ยอด (บาท)", "สถานะ", "เลขออเดอร์"]]
+      .concat(netD.rows.map((r, i) => { const t = fmtAt(r.at).split(" "); return [i + 1, t[0], t[1] || "", r.serial || "", r.phone, r.package, r.amount, r.status, r.orderNo]; }));
+    if (netD.rows.length === 0) netRows.push(["", "ไม่มียอดสมัครเน็ตในช่วงนี้"]);
+    XLSX.utils.book_append_sheet(wb, sheet(netRows, [6, 12, 10, 20, 16, 22, 12, 12, 18]), "รายการสมัครเน็ต");
+
+    XLSX.writeFile(wb, `สถิติลงทะเบียนและสมัครเน็ต_${s.from}_ถึง_${s.to}.xlsx`);
+    toast("ดาวน์โหลดสถิติแล้ว");
+  } catch (e) {
+    toast(e.message || "ดาวน์โหลดไม่สำเร็จ", false);
+  }
 }
 
 function viewStats() {
