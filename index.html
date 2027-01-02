@@ -446,6 +446,28 @@ function viewShopee() {
       ${settings.shopeeSample ? `<div style="margin-top:6px"><button class="danger" onclick="clearShopeeSample()">ลบรูปตัวอย่าง</button></div>` : ""}
     </div>
     <div class="card">
+      <h3>🖼️ รูปตัวอย่างคำสั่งซื้อ (TikTok / Lazada / Thai Mart)</h3>
+      <p class="hint">แสดงให้ลูกค้าดูตอนกรอกหมายเลขคำสั่งซื้อ ถ้าไม่ตั้งรูป ลูกค้าจะไม่เห็นรูปตัวอย่างของช่องทางนั้น</p>
+      ${[["tiktok", "TikTok"], ["lazada", "Lazada"], ["thaimart", "Thai Mart"]].map(([k, l]) => {
+        const url = (settings.channelSamples || {})[k] || "";
+        return `
+        <div class="photo" style="margin-bottom:12px">
+          <div class="t">${l}</div>
+          <div class="ph" style="width:100%;min-height:160px;margin:8px 0">${url ? `<img src="${esc(url)}" alt="" style="width:100%;height:auto;display:block">` : "ยังไม่มีรูปตัวอย่าง"}</div>
+          <label style="cursor:pointer;color:var(--blue);font-weight:700">
+            📁 เลือกรูปตัวอย่างคำสั่งซื้อ ${l}
+            <input type="file" accept="image/*" class="hidden" onchange="uploadChannelSample('${k}', this.files[0])">
+          </label>
+          ${url ? `<div style="margin-top:6px"><button class="danger" onclick="clearChannelSample('${k}')">ลบรูปตัวอย่าง</button></div>` : ""}
+        </div>`;
+      }).join("")}
+    </div>
+    <div class="card">
+      <h3>💬 ข้อความถึงลูกค้าเมื่อสมัครเน็ตฟรีเดือนแรกเสร็จ</h3>
+      <p class="hint">เมื่อแอดมินกดปุ่ม "สมัครแพ็คเกจเน็ตเรียบร้อยแล้ว" ในไลน์ ระบบจะส่งข้อความนี้ไปหาลูกค้าอัตโนมัติ ถ้าเว้นว่างจะใช้ข้อความมาตรฐาน</p>
+      <textarea rows="4" style="width:100%" placeholder="เช่น สมัครเน็ตฟรีเดือนแรกเรียบร้อยแล้วค่ะ ขอบคุณที่ใช้บริการ" oninput="setFreeDoneMsg(this.value)">${esc(settings.freeDoneMsg || "")}</textarea>
+    </div>
+    <div class="card">
       <h3>🏷️ โลโก้ช่องทางที่สั่งซื้อ (รับเน็ตฟรีเดือนแรก)</h3>
       <p class="hint">แสดงบนปุ่มเลือกช่องทาง ถ้าไม่ตั้งรูป จะแสดงชื่อช่องทางแทน</p>
       ${[["shopee", "Shopee"], ["lazada", "Lazada"], ["tiktok", "TikTok"], ["thaimart", "Thai Mart"]].map(([k, l]) => {
@@ -480,6 +502,29 @@ function viewShopee() {
         เปิดใช้งานช่องตรวจสอบคำสั่งซื้อ
       </label>
     </div>`;
+}
+
+async function uploadChannelSample(k, file) {
+  if (!file) return;
+  try {
+    settings.channelSamples = { ...(settings.channelSamples || {}), [k]: await uploadFile(file) };
+    markDirty(); saveAll();
+    render();
+    toast("อัปโหลดรูปตัวอย่างคำสั่งซื้อแล้ว");
+  } catch (e) {
+    toast("อัปโหลดรูปไม่สำเร็จ: ตรวจว่าเป็นไฟล์รูปภาพ (JPG/PNG) และลองใหม่อีกครั้ง", false);
+  }
+}
+
+function clearChannelSample(k) {
+  settings.channelSamples = { ...(settings.channelSamples || {}), [k]: "" };
+  markDirty(); saveAll();
+  render();
+}
+
+function setFreeDoneMsg(v) {
+  settings.freeDoneMsg = String(v || "");
+  markDirty();
 }
 
 async function uploadChannelLogo(k, file) {
