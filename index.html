@@ -255,6 +255,7 @@ const TABS = [
   ["luckyrules", "ตารางวิเคราะห์เบอร์"],
   ["shop", "ส่วนลด & QR"],
   ["orders", "รายการสั่งซื้อ"],
+  ["freedone", "สมัครเน็ตฟรีเดือนแรก"],
   ["stats", "สถิติ"],
   ["coupons", "คูปองส่วนลด"],
   ["stock", "สต๊อกซิม"],
@@ -404,6 +405,7 @@ function setTab(t) {
   if (t === "orders") { loadOrders(); return; }
   if (t === "coupons") { loadCoupons(); return; }
   if (t === "stats") { renderTabs(); loadStats(); return; }
+  if (t === "freedone") { renderTabs(); loadFreeDone(); return; }
   if (t === "stock") {
     if (!stockPartner) stockPartner = STOCK_PARTNERS.stockA.code;
     renderTabs();
@@ -621,7 +623,7 @@ function render() {
   const views = {
     packages: viewPackages, lucky: viewLucky, luckyrules: viewLuckyRules, shop: viewShop,
     orders: viewOrders, settings: viewSettings, danger: viewDanger, coupons: viewCoupons,
-    stock: viewStock, shopee: viewShopee, stats: viewStats
+    stock: viewStock, shopee: viewShopee, stats: viewStats, freedone: viewFreeDone
   };
   $("content").innerHTML = (views[tab] || viewPackages)();
 }
@@ -2706,6 +2708,45 @@ async function loadStats() {
     statsData = { error: e.message || "โหลดสถิติไม่สำเร็จ" };
   }
   render();
+}
+
+let freeDoneData = null, freeDoneFrom = "", freeDoneTo = "";
+async function loadFreeDone() {
+  if (!freeDoneTo) freeDoneTo = bkkYmd();
+  if (!freeDoneFrom) freeDoneFrom = ymdAdd(freeDoneTo, -29);
+  freeDoneData = null;
+  render();
+  try {
+    freeDoneData = await api("/admin/free-done?from=" + freeDoneFrom + "&to=" + freeDoneTo);
+  } catch (e) {
+    freeDoneData = { error: e.message || "โหลดสรุปไม่สำเร็จ" };
+  }
+  render();
+}
+function freeDoneApply() {
+  const f = document.getElementById("fdFrom").value;
+  const t = document.getElementById("fdTo").value;
+  if (!f || !t) return toast("กรุณาเลือกวันที่ให้ครบ", false);
+  if (f > t) return toast("วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด", false);
+  freeDoneFrom = f; freeDoneTo = t;
+  loadFreeDone();
+}
+function viewFreeDone() {
+  const head = `<div class="card"><div class="head"><h3>🎁 สรุปการสมัครเน็ตฟรีเดือนแรก</h3></div>
+    <div class="cp-fields">
+      <label>ตั้งแต่วันที่<input type="date" id="fdFrom" value="${freeDoneFrom}"></label>
+      <label>ถึงวันที่<input type="date" id="fdTo" value="${freeDoneTo}"></label>
+    </div>
+    <div class="cp-btns" style="margin-top:10px"><button class="primary" onclick="freeDoneApply()">ดูสรุป</button></div></div>`;
+  const d = freeDoneData;
+  if (!d) return head + `<div class="card"><p class="hint">กำลังโหลด...</p></div>`;
+  if (d.error) return head + `<div class="card"><p class="hint">${esc(d.error)}</p></div>`;
+  const rows = d.items.map(it => `<tr><td>${esc(it.phone)}</td><td>${esc(it.package)}</td><td>${esc(new Date(it.doneAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }))}</td></tr>`).join("");
+  return head + `<div class="card"><div class="head"><h3>รวม ${d.items.length} รายการ (${d.from} ถึง ${d.to})</h3></div>
+    <div class="tbl-wrap"><table class="cp-tbl">
+      <thead><tr><th>เบอร์</th><th>แพ็กเกจ</th><th>วันที่สมัครเน็ต</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="3">ยังไม่มีรายการในช่วงนี้</td></tr>'}</tbody>
+    </table></div></div>`;
 }
 
 function statsApply() {
