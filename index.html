@@ -464,8 +464,18 @@ function viewShopee() {
     </div>
     <div class="card">
       <h3>💬 ข้อความถึงลูกค้าเมื่อสมัครเน็ตฟรีเดือนแรกเสร็จ</h3>
-      <p class="hint">เมื่อแอดมินกดปุ่ม "สมัครแพ็คเกจเน็ตเรียบร้อยแล้ว" ในไลน์ ระบบจะส่งข้อความนี้ไปหาลูกค้าอัตโนมัติ ถ้าเว้นว่างจะใช้ข้อความมาตรฐาน</p>
+      <p class="hint">เมื่อแอดมินกดปุ่ม "สมัครแพ็คเกจเน็ตเรียบร้อยแล้ว" ในบอท Telegram ระบบจะส่งข้อความนี้ไปหาลูกค้าอัตโนมัติ ถ้าเว้นว่างจะใช้ข้อความมาตรฐาน</p>
       <textarea rows="4" style="width:100%" placeholder="เช่น สมัครเน็ตฟรีเดือนแรกเรียบร้อยแล้วค่ะ ขอบคุณที่ใช้บริการ" oninput="setFreeDoneMsg(this.value)">${esc(settings.freeDoneMsg || "")}</textarea>
+    </div>
+    <div class="card">
+      <h3>🚫 ข้อความถึงลูกค้าเมื่อปฏิเสธเน็ตฟรีเดือนแรก</h3>
+      <p class="hint">เมื่อแอดมินกดปุ่ม "ปฏิเสธ" ในบอท Telegram ระบบจะส่งข้อความนี้ไปหาลูกค้า และหมายเลขคำสั่งซื้อนั้นจะกลับมารับเน็ตฟรีเดือนแรกได้อีก ถ้าเว้นว่างจะใช้ข้อความมาตรฐาน</p>
+      <textarea rows="4" style="width:100%" placeholder="เช่น ขออภัย คำสั่งซื้อนี้ยังไม่สามารถรับเน็ตฟรีเดือนแรกได้ กรุณาติดต่อร้าน" oninput="setFreeRejectMsg(this.value)">${esc(settings.freeRejectMsg || "")}</textarea>
+    </div>
+    <div class="card">
+      <h3>📝 เหตุผลที่ปฏิเสธเน็ตฟรีเดือนแรก</h3>
+      <p class="hint">พิมพ์เหตุผลบรรทัดละ 1 ข้อ (สูงสุด 10 ข้อ) เมื่อกดปฏิเสธใน Telegram แอดมินจะเลือกเหตุผลจากรายการนี้ ถ้าเว้นว่างจะใช้เหตุผลมาตรฐาน</p>
+      <textarea rows="6" style="width:100%" placeholder="เช่น&#10;เลขคำสั่งซื้อไม่ตรงกับแพ็กเกจ&#10;ไม่พบข้อมูลการสั่งซื้อที่ Shopee" oninput="setFreeRejectReasons(this.value)">${esc(settings.freeRejectReasons || "")}</textarea>
     </div>
     <div class="card">
       <h3>🏷️ โลโก้ช่องทางที่สั่งซื้อ (รับเน็ตฟรีเดือนแรก)</h3>
@@ -524,6 +534,16 @@ function clearChannelSample(k) {
 
 function setFreeDoneMsg(v) {
   settings.freeDoneMsg = String(v || "");
+  markDirty();
+}
+
+function setFreeRejectMsg(v) {
+  settings.freeRejectMsg = String(v || "");
+  markDirty();
+}
+
+function setFreeRejectReasons(v) {
+  settings.freeRejectReasons = String(v || "");
   markDirty();
 }
 
