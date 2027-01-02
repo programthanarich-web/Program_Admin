@@ -736,7 +736,8 @@ function pkgCardHTML(p, i, pos = 0, total = 1) {
         <label>คำอธิบายใต้หัว<input value="${esc(p.desc || "")}" placeholder="เช่น เน็ตไม่อั้น ไม่ลดความเร็ว" oninput="upd('PACKAGES',${i},'desc',this.value)"></label>
         <label>คำค้นชื่อสินค้า Shopee (ใช้ตรวจคำสั่งซื้อ) <small>ใส่คำที่อยู่ในชื่อสินค้า/ตัวเลือกบน Shopee เช่น 30 Mbps</small><input value="${esc(p.shopeeKeyword || "")}" placeholder="เช่น 30 Mbps" oninput="upd('PACKAGES',${i},'shopeeKeyword',this.value)"></label>
         <label>ช่องทางคำสั่งซื้อ (สำหรับแพ็กเกจที่ต้องสมัครกับทางร้าน)
-          <select onchange="upd('PACKAGES',${i},'orderChannel',this.value)">
+          <label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" ${p.freeFirst ? "checked" : ""} onchange="upd('PACKAGES',${i},'freeFirst',this.checked)"> 🎁 รับเน็ตฟรีเดือนแรก (แสดงในเมนูรับเน็ตฟรีเดือนแรก)</label>
+        <select onchange="upd('PACKAGES',${i},'orderChannel',this.value)">
             <option value="shopee" ${p.orderChannel !== "photo" ? "selected" : ""}>Shopee (ลูกค้ากรอกหมายเลขคำสั่งซื้อ ระบบตรวจอัตโนมัติ)</option>
             <option value="photo" ${p.orderChannel === "photo" ? "selected" : ""}>อื่น ๆ เช่น TikTok (ลูกค้าถ่ายรูปคำสั่งซื้อส่งให้ร้าน)</option>
           </select>
@@ -1440,7 +1441,7 @@ function viewSettings() {
     <div class="card">
       <h3>🧩 เมนูลัดหน้าแรก (ชื่อและไอคอน)</h3>
       <p class="hint">ไอคอน: <b>256 × 256 px</b> (จัตุรัส) PNG พื้นหลังโปร่งใส ไม่เกิน 1 MB · แสดงบนหน้าจอประมาณ 56 px<br>พิมพ์ชื่อเมนูแล้วกดบันทึกการตั้งค่า · ถ้าไม่ตั้งชื่อ จะใช้ชื่อเดิม</p>
-      ${[["register", "ลงทะเบียนซิม"], ["net", "สมัครแพ็กเกจเน็ต"], ["port", "สมัครโปรเบอร์เดิม"], ["esim", "รับ E-Sim"]].map(([k, def]) => {
+      ${[["register", "ลงทะเบียนซิม"], ["net", "สมัครแพ็กเกจเน็ต"], ["port", "สมัครโปรเบอร์เดิม"], ["esim", "รับ E-Sim"], ["free", "รับเน็ตฟรีเดือนแรก"]].map(([k, def]) => {
         const q = (settings.quickMenu || {})[k] || {};
         const url = (settings.menuIcons || {})[k];
         return `
