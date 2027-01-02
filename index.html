@@ -446,6 +446,33 @@ function viewShopee() {
       ${settings.shopeeSample ? `<div style="margin-top:6px"><button class="danger" onclick="clearShopeeSample()">ลบรูปตัวอย่าง</button></div>` : ""}
     </div>
     <div class="card">
+      <h3>🏷️ โลโก้ช่องทางที่สั่งซื้อ (รับเน็ตฟรีเดือนแรก)</h3>
+      <p class="hint">แสดงบนปุ่มเลือกช่องทาง ถ้าไม่ตั้งรูป จะแสดงชื่อช่องทางแทน</p>
+      ${[["shopee", "Shopee"], ["lazada", "Lazada"], ["tiktok", "TikTok"], ["thaimart", "Thai Mart"]].map(([k, l]) => {
+        const url = (settings.channelLogos || {})[k] || "";
+        return `
+        <div class="photo" style="margin-bottom:12px">
+          <div class="t">${l}</div>
+          <div class="ph" style="width:100%;min-height:100px;margin:8px 0">${url ? `<img src="${esc(url)}" alt="" style="max-height:120px;object-fit:contain">` : "ยังไม่มีโลโก้"}</div>
+          <label style="cursor:pointer;color:var(--blue);font-weight:700">
+            📁 เลือกโลโก้ ${l}
+            <input type="file" accept="image/*" class="hidden" onchange="uploadChannelLogo('${k}', this.files[0])">
+          </label>
+          ${url ? `<div style="margin-top:6px"><button class="danger" onclick="clearChannelLogo('${k}')">ลบโลโก้</button></div>` : ""}
+        </div>`;
+      }).join("")}
+    </div>
+    <div class="card">
+      <h3>🎁 รูปตัวอย่างเบอร์ที่ได้รับ (รับเน็ตฟรีเดือนแรก)</h3>
+      <p class="hint">รูปนี้แสดงให้ลูกค้าดูตอนแนบรูปเบอร์ที่ได้รับหลังลงทะเบียนซิม</p>
+      <div class="ph" style="width:100%;min-height:160px;margin:8px 0">${settings.freeSample ? `<img src="${esc(settings.freeSample)}" alt="" style="width:100%;height:auto;display:block">` : "ยังไม่มีรูปตัวอย่าง"}</div>
+      <label style="cursor:pointer;color:var(--blue);font-weight:700">
+        📁 เลือกรูปตัวอย่างเบอร์ที่ได้รับ
+        <input type="file" accept="image/*" class="hidden" onchange="uploadFreeSample(this.files[0])">
+      </label>
+      ${settings.freeSample ? `<div style="margin-top:6px"><button class="danger" onclick="clearFreeSample()">ลบรูปตัวอย่าง</button></div>` : ""}
+    </div>
+    <div class="card">
       <h3>🔎 ช่องตรวจสอบหมายเลขคำสั่งซื้อ</h3>
       <p class="hint">เปิด: ลูกค้ากรอกหมายเลขคำสั่งซื้อ Shopee เพื่อให้ระบบตรวจแพ็กเกจ · ปิด: ซ่อนช่องกรอกและปุ่มตรวจสอบ แต่ยังแสดงข้อความจำกัดสิทธิ์และคำแนะนำให้ติดต่อร้าน</p>
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:700">
@@ -453,6 +480,42 @@ function viewShopee() {
         เปิดใช้งานช่องตรวจสอบคำสั่งซื้อ
       </label>
     </div>`;
+}
+
+async function uploadChannelLogo(k, file) {
+  if (!file) return;
+  try {
+    settings.channelLogos = { ...(settings.channelLogos || {}), [k]: await uploadFile(file) };
+    markDirty(); saveAll();
+    render();
+    toast("อัปโหลดโลโก้แล้ว");
+  } catch (e) {
+    toast("อัปโหลดรูปไม่สำเร็จ: ตรวจว่าเป็นไฟล์รูปภาพ (JPG/PNG) และลองใหม่อีกครั้ง", false);
+  }
+}
+
+function clearChannelLogo(k) {
+  settings.channelLogos = { ...(settings.channelLogos || {}), [k]: "" };
+  markDirty(); saveAll();
+  render();
+}
+
+async function uploadFreeSample(file) {
+  if (!file) return;
+  try {
+    settings.freeSample = await uploadFile(file);
+    markDirty(); saveAll();
+    render();
+    toast("อัปโหลดรูปตัวอย่างเบอร์ที่ได้รับแล้ว");
+  } catch (e) {
+    toast("อัปโหลดรูปไม่สำเร็จ: ตรวจว่าเป็นไฟล์รูปภาพ (JPG/PNG) และลองใหม่อีกครั้ง", false);
+  }
+}
+
+function clearFreeSample() {
+  settings.freeSample = "";
+  markDirty(); saveAll();
+  render();
 }
 
 function setShopeeCheck(on) {
@@ -736,7 +799,6 @@ function pkgCardHTML(p, i, pos = 0, total = 1) {
         <label>คำอธิบายใต้หัว<input value="${esc(p.desc || "")}" placeholder="เช่น เน็ตไม่อั้น ไม่ลดความเร็ว" oninput="upd('PACKAGES',${i},'desc',this.value)"></label>
         <label>คำค้นชื่อสินค้า Shopee (ใช้ตรวจคำสั่งซื้อ) <small>ใส่คำที่อยู่ในชื่อสินค้า/ตัวเลือกบน Shopee เช่น 30 Mbps</small><input value="${esc(p.shopeeKeyword || "")}" placeholder="เช่น 30 Mbps" oninput="upd('PACKAGES',${i},'shopeeKeyword',this.value)"></label>
         <label>ช่องทางคำสั่งซื้อ (สำหรับแพ็กเกจที่ต้องสมัครกับทางร้าน)
-          <label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" ${p.freeFirst ? "checked" : ""} onchange="upd('PACKAGES',${i},'freeFirst',this.checked)"> 🎁 รับเน็ตฟรีเดือนแรก (แสดงในเมนูรับเน็ตฟรีเดือนแรก)</label>
         <select onchange="upd('PACKAGES',${i},'orderChannel',this.value)">
             <option value="shopee" ${p.orderChannel !== "photo" ? "selected" : ""}>Shopee (ลูกค้ากรอกหมายเลขคำสั่งซื้อ ระบบตรวจอัตโนมัติ)</option>
             <option value="photo" ${p.orderChannel === "photo" ? "selected" : ""}>อื่น ๆ เช่น TikTok (ลูกค้าถ่ายรูปคำสั่งซื้อส่งให้ร้าน)</option>
